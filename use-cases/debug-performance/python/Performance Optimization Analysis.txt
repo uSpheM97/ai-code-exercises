@@ -1,0 +1,120 @@
+Performance Optimization Analysis – Slow Code (Python)
+1. Why the Code is Slow
+
+The code is slow because it uses two nested loops to compare every product with every other product in the inventory. When there are 5,000 products, the program performs about:
+
+5000 × 5000 = 25,000,000 comparisons
+
+This type of algorithm has O(n²) time complexity, which means the runtime increases rapidly as the number of products grows.
+
+Another reason the code is slow is the duplicate checking using the any() function, which scans the results list every time a new pair is found. As the list grows, this operation becomes slower.
+
+Because of these factors, the function takes around 20–30 seconds to run.
+
+2. Operations Causing the Slowdown
+Nested Loops
+for i in range(len(products)):
+    for j in range(len(products)):
+
+These loops compare every product with every other product, creating millions of iterations.
+
+Duplicate Checking
+if not any(... for r in results)
+
+This repeatedly searches through the entire results list to check if a pair already exists.
+
+Redundant Comparisons
+
+The program compares both:
+
+(Product A, Product B)
+(Product B, Product A)
+
+Even though they represent the same pair.
+
+3. Suggested Improvements
+Improvement 1: Avoid Duplicate Comparisons
+
+Modify the inner loop so it starts at i + 1.
+
+for i in range(len(products)):
+    for j in range(i + 1, len(products)):
+
+This automatically removes duplicate comparisons.
+
+Improvement 2: Remove the Duplicate Check
+
+Because duplicates are already avoided by the loop structure, the expensive any() check can be removed.
+
+Improvement 3: Reduce Repeated Indexing
+
+Store the product once before the inner loop:
+
+product1 = products[i]
+
+This avoids repeatedly accessing the same list element.
+
+4. Performance Concepts Learned
+Algorithm Complexity (Big O)
+
+Algorithms with O(n²) complexity become slow when processing large datasets.
+
+Efficient Loop Design
+
+Reducing unnecessary iterations significantly improves performance.
+
+Data Structure Efficiency
+
+Using better structures such as sets or dictionaries can improve lookup performance.
+
+Avoiding Redundant Computation
+
+Performing the same operation multiple times increases processing time unnecessarily.
+
+5. Tools to Measure Performance
+Python time module
+
+Used to measure execution time before and after optimization.
+
+Example:
+
+start_time = time.time()
+Python cProfile
+
+Used to identify which parts of the program take the most time.
+
+Example:
+
+import cProfile
+cProfile.run('find_product_combinations(product_list, 500, 50)')
+line_profiler
+
+Shows which specific lines of code are slow.
+
+Performance Measurement
+Version	Execution Time
+Original Code	~25 seconds
+Optimized Code	~6–8 seconds
+
+The optimized version significantly reduces execution time by eliminating duplicate comparisons and unnecessary checks.
+
+Reflection Questions
+1. How did the optimization change your understanding?
+
+It showed that the efficiency of an algorithm is very important. Even simple programs can become slow if they process too many unnecessary operations.
+
+2. What performance improvements did you achieve?
+
+The optimized version reduced the number of comparisons and removed expensive duplicate checks, which improved execution speed significantly.
+
+3. What did you learn about performance bottlenecks?
+
+Nested loops and repeated list searches can cause major performance problems when dealing with large datasets.
+
+4. How would you approach similar issues in the future?
+
+I would analyze the algorithm complexity first and look for ways to reduce unnecessary computations.
+
+5. Tools to identify issues proactively
+
+Tools such as cProfile, line_profiler, and time measurements can help identify slow parts of the code during development.

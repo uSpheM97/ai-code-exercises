@@ -1,0 +1,200 @@
+TASK PRIORITIZATION TESTING REPORT
+
+---
+
+## PART 1: TEST PLAN
+
+Objective:
+Test the correctness of:
+
+* calculate_task_score
+* sort_tasks_by_importance
+* get_top_priority_tasks
+
+Key Behaviors:
+
+* Higher priority increases score
+* Tasks due sooner have higher scores
+* Overdue tasks get highest urgency boost
+* Completed tasks reduce score
+* Certain tags (e.g., "urgent") increase score
+* Recently updated tasks get a small boost
+
+Edge Cases:
+
+* No due date
+* Overdue tasks (negative days)
+* Completed tasks
+* No tags
+* Old updated tasks
+* Identical scores
+* Empty task list
+
+Test Priority:
+
+High:
+
+* Priority affects score
+* Overdue boost works
+* Completed reduces score
+* Sorting is correct
+* Top N selection works
+
+Medium:
+
+* Tag boosts
+* Recent update boost
+* No due date handling
+
+Low:
+
+* Empty input
+* Equal scores handling
+
+Test Types:
+
+* Unit tests for each function
+* Integration test for full workflow
+
+---
+
+## PART 2: IMPROVED UNIT TESTS
+
+What was tested:
+
+* Priority impact on score
+* Due date urgency
+* Score comparison
+
+Code:
+
+```python
+def test_priority_affects_score():
+    low = Task("Low", priority=TaskPriority.LOW)
+    high = Task("High", priority=TaskPriority.HIGH)
+
+    assert calculate_task_score(high) > calculate_task_score(low)
+```
+
+```python
+def test_due_date_urgency():
+    today = datetime.now()
+    future = today + timedelta(days=5)
+
+    task_today = Task("Today", due_date=today)
+    task_future = Task("Future", due_date=future)
+
+    assert calculate_task_score(task_today) > calculate_task_score(task_future)
+```
+
+Explanation:
+
+* Basic test verifies functionality
+* Improved test compares outputs (behavior-focused)
+* Due date test ensures urgency logic works
+
+---
+
+## PART 3: TDD IMPLEMENTATION
+
+What was tested:
+
+* Assigned user score boost
+* Recent update calculation
+* Bug fix validation
+
+New Feature (TDD):
+
+Failing Test:
+
+```python
+def test_assigned_user_boost():
+    task = Task("Task")
+    task.assigned_to_current_user = True
+
+    assert calculate_task_score(task) >= 12
+```
+
+Code Change:
+
+```python
+if getattr(task, "assigned_to_current_user", False):
+    score += 12
+```
+
+Bug Fix:
+
+Test:
+
+```python
+def test_recent_update_boost():
+    task = Task("Task")
+    task.updated_at = datetime.now()
+
+    assert calculate_task_score(task) >= 5
+```
+
+Fix:
+
+```python
+days_since_update = (datetime.now() - task.updated_at).days
+```
+
+Explanation:
+
+* Test written first (TDD)
+* Minimal code added to pass test
+* Bug fixed using correct date calculation
+
+---
+
+## PART 4: INTEGRATION TEST
+
+What was tested:
+
+* Full workflow (score → sort → top selection)
+* Interaction between all functions
+
+Code:
+
+```python
+def test_full_workflow():
+    tasks = [
+        Task("Low", priority=TaskPriority.LOW),
+        Task("Urgent", priority=TaskPriority.URGENT),
+        Task("Medium", priority=TaskPriority.MEDIUM)
+    ]
+
+    sorted_tasks = sort_tasks_by_importance(tasks)
+    top_tasks = get_top_priority_tasks(tasks, limit=2)
+
+    assert sorted_tasks[0].priority == TaskPriority.URGENT
+    assert top_tasks[0] == sorted_tasks[0]
+```
+
+Explanation:
+
+* Verifies multiple functions working together
+* Confirms sorting and filtering correctness
+
+---
+
+## REFLECTION
+
+What I Learned:
+
+* Testing focuses on behavior, not implementation
+* Edge cases are important for reliability
+* TDD improves code design and confidence
+* Clear and precise tests are better than simple ones
+
+Key Takeaways:
+
+* Plan tests before writing them
+* Always include edge cases
+* Use integration tests to validate full systems
+* Write tests that check outcomes, not internal logic
+
+---
+
+## END OF DOCUMENT

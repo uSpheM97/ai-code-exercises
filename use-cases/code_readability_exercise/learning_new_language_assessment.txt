@@ -1,0 +1,23 @@
+I Learning Journal & Language Learning Assessment
+
+============================== Activity 1: Idiomatic Code Transformation
+============================== Key Learnings: 1. Built-in functions
+simplify code. 2. Readability improves understanding. 3. Smaller
+functions improve structure.
+
+============================== Activity 2: Code Quality Detective
+============================== Key Learnings: 1. Code smells require
+review to detect. 2. Documentation is essential. 3. Maintainability is
+critical.
+
+============================== Activity 3: Understanding Language
+Feature ============================== Key Learnings: 1. Decorators
+enable reuse. 2. Improve separation of concerns. 3. Require practice to
+master.
+
+============================== Learning New Programming Language
+Assessment ============================== Source: Python Target: Java
+
+Goals: - Learn syntax - Build applications - Understand OOP
+
+Reflection: AI helped structure learning and deepen understanding.

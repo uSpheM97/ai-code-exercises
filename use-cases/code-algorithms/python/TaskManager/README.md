@@ -9,7 +9,7 @@
 1. Clone the repository:
 ```bash
 git clone <repository-url>
-cd task-manager
+cd <repo-root>/use-cases/code-algorithms/python/TaskManager
 ```
 
 2. No additional installation steps required as the project uses Python standard library.
@@ -40,26 +40,31 @@ python cli.py list --overdue
 
 3. Update tasks:
 ```bash
-# Update task status
-python cli.py update-status <task_id> <new_status>
+# Update task status (todo, in_progress, review, done)
+python cli.py status <task_id> <new_status>
 
 # Update task priority
-python cli.py update-priority <task_id> <new_priority>
+python cli.py priority <task_id> <new_priority>
 
 # Update due date
-python cli.py update-due-date <task_id> "2024-02-15"
+python cli.py due <task_id> "2024-02-15"
 ```
 
 4. Manage tags:
 ```bash
 # Add a tag
-python cli.py add-tag <task_id> "new-tag"
+python cli.py tag <task_id> "new-tag"
 
 # Remove a tag
-python cli.py remove-tag <task_id> "tag-to-remove"
+python cli.py untag <task_id> "tag-to-remove"
 ```
 
-5. View task details and statistics:
+5. Delete a task:
+```bash
+python cli.py delete <task_id>
+```
+
+6. View task details and statistics:
 ```bash
 # Show task details
 python cli.py show <task_id>

@@ -1,0 +1,228 @@
+
+AI Documentation Exercise – API Documentation
+
+-------------------------------------------------
+1. Original API Endpoint Code (Python/Flask)
+-------------------------------------------------
+
+@app.route('/api/users/register', methods=['POST'])
+def register_user():
+    """Register a new user"""
+    data = request.get_json()
+
+    # Validate required fields
+    required_fields = ['username', 'email', 'password']
+    for field in required_fields:
+        if field not in data:
+            return jsonify({
+                'error': 'Missing required field',
+                'message': f'{field} is required'
+            }), 400
+
+    # Check if username or email already exists
+    if User.query.filter_by(username=data['username']).first():
+        return jsonify({
+            'error': 'Username taken',
+            'message': 'Username is already in use'
+        }), 409
+
+    if User.query.filter_by(email=data['email']).first():
+        return jsonify({
+            'error': 'Email exists',
+            'message': 'An account with this email already exists'
+        }), 409
+
+    # Validate email format
+    if not re.match(r"^[^@]+@[^@]+\.[^@]+$", data['email']):
+        return jsonify({
+            'error': 'Invalid email',
+            'message': 'Please provide a valid email address'
+        }), 400
+
+    # Validate password strength
+    if len(data['password']) < 8:
+        return jsonify({
+            'error': 'Weak password',
+            'message': 'Password must be at least 8 characters long'
+        }), 400
+
+
+-------------------------------------------------
+2. Documentation Generated Using Prompt 1
+-------------------------------------------------
+
+Endpoint:
+POST /api/users/register
+
+Description:
+Registers a new user account in the system. The endpoint validates the user input,
+checks for duplicate usernames or emails, validates password strength, and stores
+the new user in the database.
+
+Request Body:
+
+| Field    | Type   | Required | Description |
+|----------|--------|----------|-------------|
+| username | string | Yes | Unique username for the new user |
+| email    | string | Yes | Valid email address |
+| password | string | Yes | Password (minimum 8 characters) |
+
+Success Response:
+
+Status Code: 201 Created
+
+Example Response:
+{
+  "message": "User registered successfully",
+  "user": {
+    "id": 1,
+    "username": "john_doe",
+    "email": "john@example.com",
+    "created_at": "2026-03-16T10:00:00Z",
+    "role": "user"
+  }
+}
+
+Error Responses:
+
+400 Bad Request
+Missing field or invalid input
+
+Example:
+{
+  "error": "Missing required field",
+  "message": "username is required"
+}
+
+409 Conflict
+Username or email already exists
+
+Example:
+{
+  "error": "Username taken",
+  "message": "Username is already in use"
+}
+
+500 Internal Server Error
+Unexpected server failure
+
+
+Example Requests:
+
+Example 1 – Register new user
+
+POST /api/users/register
+
+{
+  "username": "john_doe",
+  "email": "john@example.com",
+  "password": "securePass123"
+}
+
+Example 2 – Invalid email
+
+POST /api/users/register
+
+{
+  "username": "john_doe",
+  "email": "invalid-email",
+  "password": "securePass123"
+}
+
+
+-------------------------------------------------
+3. Documentation Converted Using Prompt 2 (OpenAPI)
+-------------------------------------------------
+
+openapi: 3.0.0
+info:
+  title: User Registration API
+  version: 1.0.0
+
+paths:
+  /api/users/register:
+    post:
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '201':
+          description: User successfully created
+        '400':
+          description: Invalid input
+        '409':
+          description: Username or email already exists
+        '500':
+          description: Server error
+
+
+-------------------------------------------------
+4. Developer Usage Guide (Prompt 3)
+-------------------------------------------------
+
+Developer Guide – User Registration Endpoint
+
+Authentication:
+This endpoint does not require authentication because it is used for creating
+new user accounts.
+
+Request Format:
+Developers must send a POST request with JSON data including:
+
+- username
+- email
+- password
+
+Example using Python:
+
+import requests
+
+url = "https://api.example.com/api/users/register"
+
+payload = {
+    "username": "john_doe",
+    "email": "john@example.com",
+    "password": "securePass123"
+}
+
+response = requests.post(url, json=payload)
+print(response.json())
+
+
+Handling Responses:
+
+201 – User created successfully
+400 – Missing or invalid data
+409 – Username or email already exists
+500 – Server error
+
+
+-------------------------------------------------
+5. Reflection / What I Learned
+-------------------------------------------------
+
+Most challenging parts for AI:
+- Understanding database models that were not shown in the code
+- Inferring authentication rules
+
+Prompt improvements:
+- Providing more details about database fields
+- Including example responses helped improve the documentation
+
+Most effective format:
+OpenAPI was useful because it can integrate with tools like Swagger UI.
+
+Future workflow:
+I would use AI to generate initial documentation drafts and then review
+and refine them manually to ensure accuracy.

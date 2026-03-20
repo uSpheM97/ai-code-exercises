@@ -1,0 +1,105 @@
+# Design Pattern Implementation – Factory Pattern
+
+## Overview
+
+This exercise involved refactoring a database connection system using the Factory Design Pattern. The original implementation used complex conditional logic to create different database connections.
+
+---
+
+## Problem Identified
+
+The original code had:
+
+* Large `if/elif` blocks
+* Tight coupling between logic and object creation
+* Difficulty adding new database types
+* Poor scalability
+
+---
+
+## Why Factory Pattern?
+
+The Factory Pattern was chosen because:
+
+* It centralizes object creation
+* Removes conditional complexity
+* Improves flexibility and scalability
+
+---
+
+## Implementation
+
+### 1. Created Base Class
+
+* `BaseDatabaseConnection`
+* Defines a common interface (`connect()`)
+
+### 2. Created Subclasses
+
+* `MySQLConnection`
+* `PostgreSQLConnection`
+* `MongoDBConnection`
+* `RedisConnection`
+
+Each class handles its own connection logic.
+
+### 3. Implemented Factory Class
+
+* `DatabaseFactory`
+* Responsible for creating the correct object
+
+---
+
+## Example Usage
+
+```python
+db = DatabaseFactory.create_connection('mysql', config)
+db.connect()
+```
+
+---
+
+## Benefits Gained
+
+* Eliminated complex conditional logic
+* Improved code organization
+* Easier to add new databases
+* Follows Open/Closed Principle
+* Better separation of concerns
+
+---
+
+## Future Improvements
+
+* Replace conditionals with a mapping (dictionary)
+* Add logging instead of print statements
+* Support configuration validation
+
+---
+
+## Challenges Faced
+
+* Designing a consistent interface across classes
+* Structuring configuration data properly
+* Initial increase in code complexity
+
+---
+
+## Testing
+
+Unit tests were created in:
+
+* `test_database_factory.py`
+
+Tests verify:
+
+* Correct object creation
+* Error handling for invalid types
+
+All tests passed successfully.
+
+---
+
+## Conclusion
+
+The Factory Pattern made the system more scalable and maintainable. Future extensions can now be implemented with minimal changes to existing code.

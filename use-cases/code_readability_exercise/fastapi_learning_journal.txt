@@ -1,0 +1,65 @@
+FASTAPI LEARNING JOURNAL
+==============================
+
+Part 1: Understanding FastAPI Fundamentals
+------------------------------
+Notes:
+- FastAPI is a modern Python framework used to build APIs quickly.
+- It uses Python type hints for validation and automatic documentation.
+- It is faster than many frameworks like Flask and Django.
+
+Comparison:
+- FastAPI vs Flask: FastAPI has built-in validation and async support.
+- FastAPI vs Django: Django is full-stack, FastAPI is lightweight and API-focused.
+
+Key Learnings:
+1. FastAPI focuses on speed and developer productivity.
+2. Automatic documentation (/docs) is very useful.
+3. Type hints improve both validation and readability.
+
+------------------------------
+Part 2: Creating Your First API
+------------------------------
+What I Did:
+- Created a basic FastAPI app using FastAPI().
+- Added routes using @app.get().
+- Used path parameters and query parameters.
+
+Key Learnings:
+1. Routes are defined using decorators.
+2. Running with "uvicorn main:app --reload" is simple.
+3. API testing is easy using the browser (/docs).
+
+------------------------------
+Part 3: Enhancing Your API
+------------------------------
+What I Learned:
+- Pydantic is used for data validation.
+- Models help structure request and response data.
+- Exception handling improves API reliability.
+
+Key Learnings:
+1. Pydantic models ensure clean and validated data.
+2. Separating code into folders improves scalability.
+3. Custom exceptions make APIs more professional.
+
+------------------------------
+Part 4: To-Do API Challenge
+------------------------------
+Features Implemented:
+- Create a to-do item
+- List to-do items
+- Mark as completed
+- Delete item
+
+Key Learnings:
+1. CRUD operations are the core of APIs.
+2. Validation prevents bad data.
+3. Filtering improves user experience.
+
+------------------------------
+Overall Reflection
+------------------------------
+- AI helped simplify complex concepts quickly.
+- Writing and running code improved understanding.
+- Iterating with AI made learning faster and clearer.

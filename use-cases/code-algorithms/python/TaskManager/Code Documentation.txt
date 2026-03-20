@@ -1,0 +1,158 @@
+ASSESSMENT: Generating and Improving Documentation with AI
+
+  -------------------------------------------
+  1. ORIGINAL CODE CHOSEN FOR DOCUMENTATION
+  -------------------------------------------
+
+from datetime import datetime from models import TaskStatus,
+TaskPriority
+
+def calculate_task_score(task): priority_weights = { TaskPriority.LOW:
+1, TaskPriority.MEDIUM: 2, TaskPriority.HIGH: 4, TaskPriority.URGENT: 6
+}
+
+    score = priority_weights.get(task.priority, 0) * 10
+
+    if task.due_date:
+        days_until_due = (task.due_date - datetime.now()).days
+        if days_until_due < 0:
+            score += 35
+        elif days_until_due == 0:
+            score += 20
+        elif days_until_due <= 2:
+            score += 15
+        elif days_until_due <= 7:
+            score += 10
+
+    if task.status == TaskStatus.DONE:
+        score -= 50
+    elif task.status == TaskStatus.REVIEW:
+        score -= 15
+
+    if any(tag in ["blocker", "critical", "urgent"] for tag in task.tags):
+        score += 8
+
+    days_since_update = (datetime.now() - task.updated_at).days
+    if days_since_update < 1:
+        score += 5
+
+    return score
+
+  -------------------------------------------
+  2. DOCUMENTATION GENERATED USING PROMPT 1
+  -------------------------------------------
+
+Function: calculate_task_score(task)
+
+Description: Calculates a numerical importance score for a task based on
+multiple factors such as priority level, due date urgency, task status,
+special tags, and recent updates. The resulting score helps determine
+which tasks should be prioritized when displaying or sorting tasks.
+
+Parameters: task (Task) A Task object containing attributes such as
+priority, due date, status, tags, and updated_at timestamp.
+
+Returns: int A calculated importance score. Higher values indicate
+higher priority.
+
+Scoring Rules: Priority Base Score LOW → 10 MEDIUM → 20 HIGH → 40 URGENT
+→ 60
+
+Due Date Adjustments Overdue → +35 Due today → +20 Due within 2 days →
++15 Due within 7 days → +10
+
+Status Adjustments DONE → −50 REVIEW → −15
+
+Tag Boost Tasks containing tags “blocker”, “critical”, or “urgent”
+receive +8 points.
+
+Recent Update Boost Tasks updated within the last 24 hours receive +5
+points.
+
+Example Usage:
+
+task = Task(“Finish report”) task.priority = TaskPriority.HIGH task.tags
+= [“work”] score = calculate_task_score(task) print(score)
+
+  --------------------------------------------
+  3. INSIGHTS FROM PROMPT 2 (INTENT & LOGIC)
+  --------------------------------------------
+
+High-Level Purpose: The function calculates a dynamic importance score
+for tasks so they can be sorted by urgency and importance. This helps
+users focus on the most critical tasks first.
+
+Step-by-Step Logic:
+
+1.  Assign a base score depending on task priority.
+2.  Increase the score if the task is close to its due date.
+3.  Reduce the score if the task is already completed or under review.
+4.  Add a bonus score if the task contains important tags.
+5.  Add a small boost if the task was recently updated.
+
+Assumptions: - The task object contains attributes: priority, due_date,
+status, tags, and updated_at. - The due_date is stored as a datetime
+object. - Tags are stored as a list.
+
+Edge Cases: - Tasks without a due date will not receive urgency
+points. - Completed tasks may receive negative scores. - Tasks missing
+expected attributes may cause runtime errors.
+
+Suggested Improvements: - Prevent negative scores by using max(score,
+0). - Make tag comparison case-insensitive. - Store datetime.now() in a
+variable to avoid repeated calls.
+
+  ---------------------------------
+  4. FINAL COMBINED DOCUMENTATION
+  ---------------------------------
+
+Function: calculate_task_score(task)
+
+Purpose: Calculates an importance score for a task based on priority,
+due date urgency, status, tags, and recent updates. The score helps
+determine which tasks should be prioritized when sorting or displaying
+tasks.
+
+Parameters: task (Task) The task object containing details such as
+priority, status, due date, tags, and last update timestamp.
+
+Returns: int A numerical score representing the task’s urgency and
+importance.
+
+Scoring System: Base Priority Score LOW → 10 MEDIUM → 20 HIGH → 40
+URGENT → 60
+
+Deadline Urgency Overdue → +35 Due today → +20 Due within 2 days → +15
+Due within 7 days → +10
+
+Status Adjustments DONE → −50 REVIEW → −15
+
+Special Tags Tags such as “blocker”, “critical”, or “urgent” increase
+the score by +8.
+
+Recent Activity Tasks updated within the last 24 hours receive an
+additional +5 points.
+
+Example:
+
+task = Task(“Submit assignment”) task.priority = TaskPriority.HIGH
+task.tags = [“school”] score = calculate_task_score(task)
+
+print(score)
+
+  ---------------
+  5. REFLECTION
+  ---------------
+
+Most Challenging Parts for AI: The AI struggled slightly with
+understanding the reasoning behind the scoring system and explaining how
+different scoring factors interact.
+
+Additional Information Needed in Prompts: To improve results, the prompt
+needed to specify: - Python docstring style - The meaning of priority
+levels - The scoring system used in the function
+
+How This Approach Helps in Projects: Using AI to generate documentation
+can save time and help create consistent documentation across a project.
+It can also help explain complex logic, improve readability, and make it
+easier for new developers to understand the codebase.

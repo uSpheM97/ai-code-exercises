@@ -1,0 +1,94 @@
+FASTAPI CONTEXTUAL LEARNING JOURNAL
+==================================
+
+==============================
+Part 1: Framework Comparison
+==============================
+
+Translation Table:
+
+Flask → FastAPI
+- Routes (@app.route) → Routes (@app.get, @app.post)
+- Blueprints → APIRouter
+- request object → function parameters with type hints
+- Manual validation → Automatic validation (Pydantic)
+
+Django → FastAPI
+- Views → Route functions
+- Middleware → Dependencies (Depends)
+- Forms/Serializers → Pydantic models
+- URL routing → Decorator-based routing
+
+Key Learnings:
+1. FastAPI reduces boilerplate compared to Flask and Django.
+2. Validation is built-in using Python types.
+3. APIRouter replaces Flask Blueprints for modular design.
+
+==============================
+Part 2: Understanding Design Choices
+==============================
+
+Notes:
+- FastAPI uses Pydantic for validation because it is fast and uses type hints.
+- Automatic documentation solves the problem of manual API docs.
+- Type hints improve readability, validation, and tooling support.
+- Async support improves performance for I/O-heavy applications.
+
+Design Philosophy:
+FastAPI is designed for speed, simplicity, and developer productivity.
+It encourages clean, modular, and well-typed code.
+
+Key Learnings:
+1. Type hints are central to FastAPI’s design.
+2. Async-first design improves scalability.
+3. Built-in docs reduce development time.
+
+==============================
+Part 3: Applied Contextual Learning (JWT Auth)
+==============================
+
+What I Learned:
+- Authentication uses OAuth2 and JWT tokens.
+- Dependencies (Depends) are used to protect routes.
+- Token validation happens automatically before route execution.
+
+Comparison:
+- Flask: Requires extensions (Flask-JWT, Flask-Login)
+- Django: Uses built-in auth system or DRF
+- FastAPI: Uses dependency injection + security utilities
+
+Key Learnings:
+1. Dependency injection simplifies authentication logic.
+2. JWT handling is clean and modular.
+3. Security logic is separated from route logic.
+
+==============================
+Part 4: Mental Model Translation
+==============================
+
+Traditional Framework Model:
+- Routes → Controllers/Views
+- Middleware → Request processing layer
+- Models → Database structure
+
+FastAPI Model:
+- Routes → Functions with decorators
+- Dependencies → Middleware-like behavior
+- Pydantic Models → Data validation layer
+
+Updated Mental Model:
+FastAPI combines routing, validation, and documentation into a single streamlined system using Python features.
+
+Key Learnings:
+1. FastAPI is more function-driven than class-based frameworks.
+2. Dependencies replace middleware in many cases.
+3. Clean structure improves maintainability.
+
+==============================
+Overall Reflection
+==============================
+
+- FastAPI is simpler and faster to develop APIs.
+- AI helped connect existing knowledge to new concepts.
+- Understanding similarities made learning easier.
+- FastAPI encourages modern Python practices.

@@ -1,0 +1,191 @@
+# Task Manager Codebase Exploration — Submission
+
+Code explored: `use-cases/code-algorithms/python/TaskManager/`  
+Date: 2026-03-16
+
+## Initial vs final understanding (high level)
+
+**Initial guess (before digging):**
+
+- Small Python CLI app that stores tasks locally (likely JSON).
+- Probably a simple layering: CLI → “manager” → storage → models.
+- Extra files might be algorithm “exercises” not wired into the CLI.
+
+**Final understanding (after skimming + targeted reading):**
+
+- **Entry point:** `cli.py` (argparse subcommands).
+- **Core flow:** `cli.py` calls `TaskManager` (`task_manager.py`), which uses `TaskStorage` (`storage.py`) to load/save `Task` objects (`models.py`) to `tasks.json`.
+- **Algorithm modules (mostly utilities):**
+  - `task_priority.py`: scoring + sorting tasks by an “importance” score.
+  - `task_parser.py`: parse free-form text into a structured `Task`.
+  - `task_list_merge.py`: merge two task dictionaries for two-way sync/conflict resolution.
+- **Tech stack:** Python 3.11+, standard library only (`argparse`, `json`, `datetime`, `uuid`, `unittest`).
+
+## Part 1 — Understanding project structure
+
+### What’s in the folder (quick map)
+
+```
+TaskManager/
+  cli.py
+  task_manager.py
+  storage.py
+  models.py
+  task_priority.py
+  task_parser.py
+  task_list_merge.py
+  tests/
+  README.md
+```
+
+### Project structure prompt (what I would ask AI)
+
+```text
+I'm a junior dev new to this project. I think this is a Python CLI Task Manager that stores tasks in a local JSON file.
+I see files like cli.py, task_manager.py, storage.py, models.py, plus task_priority.py / task_parser.py / task_list_merge.py.
+
+Project structure (top level):
+[paste the folder tree]
+
+Could you:
+1) Validate/correct my understanding
+2) Explain what each main file likely does
+3) Identify entry points
+4) Suggest 3–5 questions I should ask my team
+```
+
+### Findings (what changed vs my initial guess)
+
+- Confirmed: the app is intentionally small and layered (CLI → manager → storage → models).
+- New understanding: the “algorithm” modules appear to be **standalone utilities** (not currently exposed through the CLI).
+- Important entry points:
+  - runtime: `cli.py`
+  - persistence: `TaskStorage.load()` / `TaskStorage.save()` in `storage.py`
+  - domain changes: `Task.update()` and `Task.mark_as_done()` in `models.py`
+
+**Misconception corrected:**
+
+- The original README usage examples were out of sync with the real CLI subcommands (now fixed in `README.md`).
+
+## Part 2 — Finding feature implementation (“Task Export to CSV”)
+
+### Initial search
+
+Search terms:
+
+- `csv`, `export`, `write`, `open`, `json.dump`
+
+Results:
+
+- No existing CSV/export code.
+- The only persistence is JSON in `storage.py` via `TaskEncoder`/`TaskDecoder` and file `tasks.json`.
+
+### Hypothesis (where export should live)
+
+- **New CLI command:** `cli.py export ...`
+- **Implementation location:** add a `TaskManager.export_tasks_to_csv(...)` method in `task_manager.py` that:
+  - calls existing `list_tasks(...)` (so export can share the same filters: status/priority/overdue),
+  - converts `Task` objects into rows,
+  - uses Python’s built-in `csv` module to write a file.
+- **Helper module (optional):** `export_csv.py` to keep CSV formatting logic separate from `TaskManager`.
+
+### Step-by-step investigation plan (to implement safely)
+
+1. Confirm what “export” means (all tasks vs filtered view vs selected IDs).
+2. Decide CSV columns (id, title, description, priority, status, created_at, updated_at, due_date, completed_at, tags).
+3. Reuse the existing filter flow by calling `TaskManager.list_tasks(...)`.
+4. Add a CLI command that accepts:
+   - output path (required)
+   - optional filters (status, priority, overdue)
+5. Add tests that:
+   - create tasks in a temp storage file,
+   - export, then read CSV back and assert rows/columns.
+
+## Part 3 — Understanding the domain model
+
+### Core entities (what they represent)
+
+- `Task` (models.py): the main entity with state (title/description/priority/status/dates/tags).
+- `TaskPriority` (Enum): `LOW|MEDIUM|HIGH|URGENT`.
+- `TaskStatus` (Enum): `TODO|IN_PROGRESS|REVIEW|DONE`.
+- `TaskStorage` (storage.py): persistence boundary and in-memory index (`id -> Task`).
+- `TaskManager` (task_manager.py): application “use-case” operations (create/list/update/delete).
+
+### Relationship diagram (simple)
+
+```text
+cli.py
+  |
+  v
+TaskManager  ----->  TaskStorage  ----->  tasks.json
+  |
+  v
+ Task (status/priority/dates/tags)
+```
+
+### Glossary (domain terms used in code)
+
+- **Overdue:** `Task.due_date < now` and status is not `DONE`.
+- **Completed:** status `DONE` with `completed_at` set.
+- **Priority:** enum value (1–4) used for filtering and algorithmic scoring.
+
+### AI “test my understanding” questions (and my answers)
+
+1) Q: Where does a task’s `updated_at` change?  
+   A: In `Task.update()` and `Task.mark_as_done()` (and it’s persisted via `TaskStorage.save()`).
+
+2) Q: What is the source of truth for stored tasks?  
+   A: On disk it’s `tasks.json`; in memory it’s `TaskStorage.tasks` (loaded at startup, saved after changes).
+
+3) Q: How do enums/datetimes survive JSON serialization?  
+   A: `TaskEncoder` converts enums to primitives and datetimes to ISO strings; `TaskDecoder` restores them.
+
+## Part 4 — Practical application plan (new business rule)
+
+Rule:
+
+> Tasks overdue for more than 7 days should be automatically marked as **abandoned** unless they are **high priority**.
+
+### Files likely impacted
+
+- `models.py`: add `TaskStatus.ABANDONED` (if status is the right representation).
+- `storage.py`: encoder/decoder must handle the new status value.
+- `cli.py`: allow `abandoned` in status choices (or add a dedicated command).
+- `task_manager.py`: implement the rule application and decide when it runs.
+- `tests/`: add test coverage for the rule.
+
+### Change outline (planning only)
+
+1. Define “high priority” precisely (HIGH only vs HIGH+URGENT).
+2. Add `ABANDONED` status and decide:
+   - Is `ABANDONED` considered “done-ish” for overdue calculations?
+   - Should abandoned tasks be shown by default?
+3. Decide **when** the rule runs:
+   - Option A: on every `list`/`stats` (automatic, but side effects on read)
+   - Option B: on app startup/load (automatic, centralized)
+   - Option C: explicit command `apply-rules` (predictable, but not automatic)
+4. Implement “overdue > 7 days” as: `due_date < now - timedelta(days=7)` and status not DONE/ABANDONED.
+5. Persist changes via `TaskStorage.save()` when tasks are marked abandoned.
+
+### Questions to ask the team
+
+- Should URGENT be exempt as “high priority”, or only HIGH?
+- Should abandoned tasks ever be “un-abandoned” automatically if edited?
+- What’s the desired user experience (do users see tasks flip status during `list`)?
+- Do we need a migration plan for existing `tasks.json` files?
+
+## Reflection (process-focused)
+
+- Most helpful prompt: feature-location prompt (it forced a structured search + hypothesis instead of random browsing).
+- What I’d do differently next time: write down 2–3 “execution stories” (example CLI commands) earlier and trace only those.
+- Still unsure: the best place to run “automatic” rules in a CLI app without surprising side effects.
+- Next steps to deepen understanding:
+  - Trace one command end-to-end (e.g., `status <id> done`) and note state changes + persistence.
+  - Use unit tests as “executable documentation” to confirm edge cases.
+  - Add tiny experiments (temporary logging) to validate assumptions about file paths and save/load timing.
+
+### Most valuable insights gained from each prompt
+
+- Project structure prompt: quickly confirmed the “happy path” entry points (`cli.py` → `TaskManager` → `TaskStorage`) and prevented me from over-investing in the algorithm modules too early.
+- Feature-location prompt: revealed there is **no existing export path**, so a CSV export should reuse `list_tasks(...)` and add a small new module/command rather than bending JSON persistence code.
+- Domain-model prompt: clarified what is a “domain rule” (e.g., overdue/abandoned semantics) vs what is just storage/serialization mechanics (JSON encoding/decoding).

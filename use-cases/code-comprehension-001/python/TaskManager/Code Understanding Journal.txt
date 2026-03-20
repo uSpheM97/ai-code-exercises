@@ -1,0 +1,918 @@
+# Code Understanding Journal
+
+Project: Task Manager (Python)  
+Path explored: `use-cases/code-comprehension-001/python/TaskManager/`  
+Date: 2026-03-16
+
+## Quick structure review (don’t overthink yet)
+
+Main files (based on names + a quick skim):
+
+- `README.md`: How to run the CLI + example commands.
+- `cli.py`: Command-line entry point (arg parsing, printing output, calling the “manager” layer).
+- `task_manager.py`: “Application/service layer” that implements use-cases like create/list/update/delete.
+- `storage.py`: Persistence layer (loads/saves tasks to a JSON file).
+- `models.py`: Domain model (Task + enums like status/priority).
+- `tests/`: Unit tests (likely cover task operations and storage behavior).
+- `.gitignore`: Ignores runtime files (probably `tasks.json`).
+
+Mental model (very high level):
+
+> CLI parses user intent → `TaskManager` performs operation → `TaskStorage` reads/writes JSON → `Task` objects represent state.
+
+---
+
+## Exercise Part 1 — Understand a specific feature (Task creation + status updates)
+
+### Files involved
+
+- `cli.py` (entry point for `create` and `status` commands)
+- `task_manager.py` (`create_task`, `update_task_status`)
+- `models.py` (`Task`, `TaskStatus`, `TaskPriority`)
+- `storage.py` (`add_task`, `get_task`, `update_task`, `save`)
+
+### Prompt I would send (using Prompt 1 template)
+
+```text
+I'm trying to understand how task creation and status updates work in our Python CLI codebase.
+This feature seems to handle creating a Task object, saving it to disk, and updating status later (including marking as done).
+
+Here are the key files that appear to be involved:
+1. use-cases/code-comprehension-001/python/TaskManager/cli.py - CLI commands wired to TaskManager methods
+2. use-cases/code-comprehension-001/python/TaskManager/task_manager.py - create_task / update_task_status use-cases
+3. use-cases/code-comprehension-001/python/TaskManager/storage.py - JSON persistence for tasks
+4. use-cases/code-comprehension-001/python/TaskManager/models.py - Task entity + enums
+
+Here are code snippets from parts I'm struggling to understand:
+
+--- cli.py (create/status commands) ---
+if args.command == "create":
+    tags = [tag.strip() for tag in args.tags.split(",")] if args.tags else []
+    task_id = task_manager.create_task(args.title, args.description, args.priority, args.due, tags)
+    if task_id:
+        print(f"Created task with ID: {task_id}")
+
+elif args.command == "status":
+    if task_manager.update_task_status(args.task_id, args.status):
+        print(f"Updated task status to {args.status}")
+    else:
+        print("Failed to update task status. Task not found.")
+
+--- task_manager.py (create/update status) ---
+def create_task(...):
+    priority = TaskPriority(priority_value)
+    due_date = datetime.strptime(due_date_str, "%Y-%m-%d") if due_date_str else None
+    task = Task(title, description, priority, due_date, tags)
+    return self.storage.add_task(task)
+
+def update_task_status(self, task_id, new_status_value):
+    new_status = TaskStatus(new_status_value)
+    if new_status == TaskStatus.DONE:
+        task = self.storage.get_task(task_id)
+        if task:
+            task.mark_as_done()
+            self.storage.save()
+            return True
+    else:
+        return self.storage.update_task(task_id, status=new_status)
+
+--- storage.py (add/update/save) ---
+def add_task(self, task):
+    self.tasks[task.id] = task
+    self.save()
+    return task.id
+
+def update_task(self, task_id, **kwargs):
+    task = self.get_task(task_id)
+    if task:
+        task.update(**kwargs)
+        self.save()
+        return True
+    return False
+
+--- models.py (Task state changes) ---
+def update(self, **kwargs):
+    ...
+    self.updated_at = datetime.now()
+
+def mark_as_done(self):
+    self.status = TaskStatus.DONE
+    self.completed_at = datetime.now()
+    self.updated_at = self.completed_at
+
+Could you:
+1. Explain in simple terms what this component actually does
+2. Walk me through the execution flow when I run:
+   - python cli.py create "X"
+   - python cli.py status <task_id> done
+3. Clarify how these files interact with each other
+4. Identify any external dependencies/services this relies on
+5. Explain any complex code blocks (like JSON encode/decode and enum conversions)
+6. Provide a mental model I can use to think about this feature
+
+I'm particularly confused about where the “source of truth” lives (in-memory vs on disk) and what exactly changes when status becomes done.
+
+Finally, suggest 3 small, safe code-change requirements I could implement to validate my understanding (do not give the code, just the requirements).
+```
+
+### AI explanation (my summary)
+
+**What it does (simple):**
+
+- Creates tasks and stores them in a local JSON file (`tasks.json` by default).
+- Updates task fields (including status) and persists the updated data back to JSON.
+
+**Execution flow — create**
+
+1. `cli.py` parses `create` args (title/description/priority/due/tags).
+2. `TaskManager.create_task(...)`:
+   - Converts `priority_value` (1–4) into a `TaskPriority` enum.
+   - Parses `due_date_str` into a `datetime` (or leaves it `None`).
+   - Constructs a `Task(...)` object (the domain entity).
+3. `TaskStorage.add_task(task)` stores it in an in-memory dict (`self.tasks`) keyed by UUID.
+4. `TaskStorage.save()` serializes all tasks to `tasks.json` using a custom `TaskEncoder`.
+5. The CLI prints the new task ID.
+
+**Execution flow — update status**
+
+1. `cli.py` parses `status` args (`task_id`, `status`).
+2. `TaskManager.update_task_status(task_id, status_str)`:
+   - Converts the string into a `TaskStatus` enum.
+   - If status is **done**: loads the task from storage, calls `task.mark_as_done()` (sets `completed_at` and `updated_at`), then calls `storage.save()`.
+   - Otherwise: calls `storage.update_task(task_id, status=new_status)` which uses `Task.update()` and then saves.
+3. The CLI prints success/failure based on the boolean return.
+
+**Where the source of truth lives**
+
+- “Current state” is in-memory in `TaskStorage.tasks` while the process is running.
+- “Long-term state” is on disk in `tasks.json` (loaded at startup in `TaskStorage.__init__()` and re-written on every change).
+
+**External dependencies/services**
+
+- None; it uses only the Python standard library (argparse, json, datetime, os, uuid, enum).
+
+### Record in journal (required outcomes)
+
+**Main components involved (creation/updates):**
+
+- CLI: `cli.py`
+- Use-case/service layer: `TaskManager` (`task_manager.py`)
+- Persistence: `TaskStorage` + `TaskEncoder/TaskDecoder` (`storage.py`)
+- Domain model: `Task`, `TaskStatus`, `TaskPriority` (`models.py`)
+
+**Execution flow (created/updated):**
+
+- Create: CLI → `TaskManager.create_task` → `Task(...)` → `TaskStorage.add_task` → `TaskStorage.save` → `tasks.json`
+- Status update: CLI → `TaskManager.update_task_status`
+  - done: `get_task` → `mark_as_done` → `save`
+  - other status: `update_task(status=...)` → `Task.update` → `save`
+
+**How data is stored/retrieved:**
+
+- Stored as a list of task dicts in `tasks.json`.
+- On load: JSON is decoded into `Task` objects (`TaskDecoder.object_hook`) and placed into a dict by id.
+- On save: `TaskEncoder` converts enums + datetimes into JSON-friendly primitives (ints/strings).
+
+**Interesting patterns/approaches noticed:**
+
+- Simple layering: CLI → manager → storage → models.
+- Custom JSON serialization (encoder/decoder) to preserve richer types (enums + datetimes).
+
+---
+
+## Exercise Part 2 — Deepen understanding (Guided questions about prioritization)
+
+### My initial understanding (before guided questions)
+
+- Priority is an enum (`LOW/MEDIUM/HIGH/URGENT`) stored on each task.
+- CLI passes an integer 1–4 which becomes a `TaskPriority` enum.
+- Priority affects listing/filtering and stats, but there’s no “automatic scoring” (it seems mostly a label).
+
+### Guided questions (from “senior dev pair-programmer” style)
+
+1. Where does the system convert between “human input” and `TaskPriority` (and does it validate values everywhere or only at the CLI)?
+2. How is priority persisted (what type is written to JSON and how does it come back)?
+3. What operations depend on priority today (create/list/update/stats)? Where in the code are these rules enforced?
+4. What happens if a task’s priority is invalid (e.g., JSON contains `priority: 99` or code sets a raw int)?
+5. If you wanted to change what “priority means” later (e.g., add a new level, or sort by priority), which layer(s) would change?
+
+### What I found by re-checking the code (answers)
+
+1. Conversion happens in:
+   - `cli.py`: `argparse` restricts `--priority` to 1–4 for create/list, and for the `priority` update command.
+   - `task_manager.py`: converts ints to `TaskPriority(priority_value)` and `TaskPriority(new_priority_value)`.
+2. Persistence:
+   - `storage.py` writes `priority` as an **int** (`obj.priority.value`).
+   - `storage.py` reads `priority` by calling `TaskPriority(obj['priority'])` to restore the enum.
+3. Priority-dependent operations:
+   - Create: sets initial priority.
+   - List: can filter by priority (`TaskManager.list_tasks` → `TaskStorage.get_tasks_by_priority`).
+   - Update: can change priority (`TaskManager.update_task_priority` → `storage.update_task(priority=...)`).
+   - Stats: counts tasks by `task.priority.name`.
+4. Invalid values:
+   - If JSON has an invalid int for `priority`, `TaskPriority(obj['priority'])` will raise `ValueError` during decoding, which likely gets caught by the broad exception handler in `TaskStorage.load()` and prints “Error loading tasks: ...”.
+   - If code bypasses the manager and sets `task.priority` to a raw int, `TaskEncoder` still writes `obj.priority.value` and would likely fail because an int doesn’t have `.value`.
+5. Changing meaning later:
+   - New levels would impact `TaskPriority` (models), CLI argument choices, encoder/decoder expectations, and any filtering/stats displays.
+   - Sorting by priority would likely be added in `TaskManager.list_tasks` (service layer) or `TaskStorage.get_all_tasks` (data layer), depending on whether it’s a “business rule” or “query” behavior.
+
+### Record in journal (required outcomes)
+
+- Initial vs discovered: I initially thought validation was only in the CLI; I found `TaskManager` also enforces conversion to enum (so it validates too).
+- Key insight: priority is stored as an **int** in JSON and restored via enum conversion, which is a common “serialize enums” approach.
+- Misconception clarified: priority currently doesn’t drive behavior beyond filtering/stats; it’s not (yet) used for automatic ordering or scheduling.
+
+---
+
+## Exercise Part 3 — Map data flow (Mark task as complete)
+
+### Entry points + components
+
+- Entry point: `cli.py` command `status <task_id> done`
+- Service: `TaskManager.update_task_status(...)`
+- Domain state change: `Task.mark_as_done()`
+- Persistence: `TaskStorage.get_task(...)` + `TaskStorage.save()` + JSON encoder
+
+### Data flow diagram (text)
+
+```text
+User
+  |
+  |  python cli.py status <task_id> done
+  v
+cli.py (argparse)
+  |
+  v
+TaskManager.update_task_status(task_id, "done")
+  |
+  v
+TaskStatus("done")  --> TaskStatus.DONE
+  |
+  v
+TaskStorage.get_task(task_id)  --> Task (in-memory object) or None
+  |
+  +--> if None: return False (CLI prints failure)
+  |
+  v
+Task.mark_as_done()
+  - status = DONE
+  - completed_at = now
+  - updated_at = completed_at
+  |
+  v
+TaskStorage.save()
+  - TaskEncoder turns Task into dict
+  - datetimes -> ISO strings
+  - status -> "done"
+  - priority -> 1..4
+  |
+  v
+tasks.json updated on disk
+```
+
+### State changes during completion
+
+- `Task.status`: changes to `TaskStatus.DONE`
+- `Task.completed_at`: set to “now”
+- `Task.updated_at`: set to the same value as `completed_at`
+- Storage: `tasks.json` is overwritten to reflect the updated task list
+
+### Potential points of failure
+
+- Invalid `task_id`: `get_task` returns `None` → update fails.
+- Invalid status string: `TaskStatus(new_status_value)` raises (CLI restricts choices, but if called programmatically it could fail).
+- File issues: read/write permissions, invalid JSON, corrupted `tasks.json` → load/save errors (save/load prints an error string).
+- Type issues: unexpected types inside `Task` (would break JSON encoding).
+
+### Persistence behavior to remember
+
+- The app rewrites the full task list to `tasks.json` on each change (simple + fine for small task counts).
+- Data is loaded once at startup (when `TaskStorage` is constructed).
+
+---
+
+## Exercise Part 4 — Reflection + 3–5 minute presentation outline
+
+### High-level architecture (30–45s)
+
+- A small CLI app with 4 layers:
+  1) CLI parsing/printing (`cli.py`)
+  2) Use-cases (`TaskManager`)
+  3) Persistence (`TaskStorage` + JSON encode/decode)
+  4) Domain model (`Task` + enums)
+
+### Feature walkthroughs (2–3 min)
+
+1. **Task creation**
+   - CLI parses args → manager creates Task → storage saves to JSON → ID returned.
+2. **Prioritization**
+   - Priority is an enum stored per task; used for filtering and reporting (not automatic ranking).
+3. **Completion**
+   - Status update to `done` triggers `mark_as_done()` which stamps `completed_at` and persists.
+
+### One interesting approach/pattern (30–45s)
+
+- Custom JSON encoder/decoder to preserve “rich” Python types (enums + datetimes) while still storing plain JSON.
+
+### What was hardest + how prompts helped (45–60s)
+
+- Hardest: tracing “where state actually changes” (in-memory object vs saved JSON) and understanding the special-case path for “done”.
+- Prompts helped by:
+  - forcing me to list files + entry points first,
+  - mapping the flow for one concrete command,
+  - asking targeted questions about conversion/persistence/validation.
+
+### Small experiments to validate understanding (requirements only)
+
+1. Add a CLI command that prints the resolved storage path and number of loaded tasks on startup.
+2. Add an option to `status` update to print the task’s `completed_at` before/after setting done.
+3. Add a minimal “export” command that prints raw JSON for a single task id (read-only).
+
+---
+
+## Algorithm deconstruction journal (code-algorithms variant)
+
+Scope for this section:
+
+- Code: `use-cases/code-algorithms/python/TaskManager/`
+- Algorithms:
+  1) Task priority scoring + sorting (`task_priority.py`)
+  2) Free-form text parsing into a Task (`task_parser.py`)
+  3) Two-way task list merge for sync (`task_list_merge.py`)
+
+The goal here is to use the "Deciphering Complex Functions and Algorithms" prompts to:
+
+- Break down each algorithm into understandable chunks
+- Walk through concrete examples
+- Identify edge cases + failure points
+- Capture how I would explain it to another junior dev
+
+---
+
+## Algorithm 1: Task priority scoring + sorting (and how filtering fits)
+
+Where in the code:
+
+- Scoring/sorting: `use-cases/code-algorithms/python/TaskManager/task_priority.py`
+- Filtering by priority/status (not the same thing as scoring): `use-cases/code-algorithms/python/TaskManager/task_manager.py` + `storage.py`
+
+### Prompt used (Deciphering Prompt 1: Step-by-step algorithm walkthrough)
+
+```text
+I'm trying to understand this algorithm/function in our codebase:
+
+use-cases/code-algorithms/python/TaskManager/task_priority.py
+
+def calculate_task_score(task):
+    priority_weights = {LOW: 1, MEDIUM: 2, HIGH: 4, URGENT: 6}
+    score = priority_weights.get(task.priority, 0) * 10
+
+    if task.due_date:
+        days_until_due = (task.due_date - datetime.now()).days
+        if days_until_due < 0: score += 35
+        elif days_until_due == 0: score += 20
+        elif days_until_due <= 2: score += 15
+        elif days_until_due <= 7: score += 10
+
+    if task.status == DONE: score -= 50
+    elif task.status == REVIEW: score -= 15
+
+    if any(tag in ["blocker", "critical", "urgent"] for tag in task.tags):
+        score += 8
+
+    days_since_update = (datetime.now() - task.updated_at).days
+    if days_since_update < 1: score += 5
+
+def sort_tasks_by_importance(tasks):
+    task_scores = [(calculate_task_score(task), task) for task in tasks]
+    return [task for _, task in sorted(task_scores, key=lambda x: x[0], reverse=True)]
+
+Based on my current understanding:
+1. This assigns each task a numeric score, then sorts by that score (highest first).
+2. Inputs: a Task with fields like priority/status/tags/due_date/updated_at; output: a number (score) or a list of tasks sorted by score.
+3. I'm confused about the time math (days truncation) and how different factors interact.
+
+Could you help me understand this by:
+1. Breaking the algorithm into key sections and their purposes
+2. Walking through a simple example execution with concrete values
+3. Explaining the core technique/pattern being used here
+4. Highlighting any non-obvious optimizations or tricks
+
+After your explanation, ask me 2-3 targeted questions that test my understanding of edge cases and performance.
+```
+
+### AI explanation (my summary)
+
+Key sections (what each part contributes):
+
+1) Base priority weight (main driver)
+
+- LOW=1, MEDIUM=2, HIGH=4, URGENT=6, then multiplied by 10.
+- So a URGENT task starts at 60 points before any other factors.
+
+2) Due date proximity bonus (urgency bump)
+
+- If overdue: +35 (big bump)
+- Due today: +20
+- Due within 2 days: +15
+- Due within 7 days: +10
+
+3) Status penalty (push completed/review down)
+
+- DONE: -50 (very strong penalty)
+- REVIEW: -15 (moderate penalty)
+- TODO/IN_PROGRESS: no penalty
+
+4) Tag bonus (special business tags)
+
+- If any tag is in ["blocker", "critical", "urgent"]: +8
+
+5) Recency bonus (nudge recently updated tasks up)
+
+- If updated less than 1 day ago: +5
+
+Core technique/pattern:
+
+- "Score then sort": compute a scalar score per item, then sort items by that score.
+- The sort helper uses a "decorate-sort-undecorate" style pattern:
+  - decorate each task with its score -> (score, task)
+  - sort by score (key=lambda x: x[0])
+  - undecorate by returning only the task list
+
+### Walkthrough with concrete values
+
+Assume "now" is 2026-03-16 12:00.
+
+Task A:
+
+- priority=HIGH -> base = 4 * 10 = 40
+- due in 1 day -> +15 (<= 2 days)
+- status=TODO -> +0
+- tags=["work"] -> +0
+- updated 2 hours ago -> days_since_update = 0 -> +5
+
+Total score(A) = 40 + 15 + 0 + 0 + 5 = 60
+
+Task B:
+
+- priority=LOW -> base = 1 * 10 = 10
+- overdue by 1 day -> +35
+- status=TODO -> +0
+- tags=[] -> +0
+- updated 3 days ago -> +0
+
+Total score(B) = 10 + 35 = 45
+
+So A ranks above B despite B being overdue, because A is HIGH and due soon + recently updated.
+
+### Visual diagram (scoring pipeline)
+
+```text
+Task
+  |
+  +--> base priority points (10/20/40/60)
+  |
+  +--> due_date bonus (+35/+20/+15/+10/0)
+  |
+  +--> status penalty (-50/-15/0)
+  |
+  +--> tag bonus (+8 or 0)
+  |
+  +--> recency bonus (+5 or 0)
+  |
+  v
+Final numeric score  ---> sort descending ---> ordered tasks
+```
+
+### Edge cases / tricky parts
+
+- Time math: `(task.due_date - datetime.now()).days` truncates to an integer day count.
+  - Example: due in 23 hours -> `.days` becomes 0 -> treated as "due today" (+20).
+  - This can be surprising if you expect calendar-day logic.
+- Multiple calls to `datetime.now()` inside the same scoring call:
+  - One for due date, one for recency. Usually fine, but makes the score slightly time-dependent.
+- Ties: if two tasks have the same score, Python sort stability preserves their original relative order.
+
+### Complexity
+
+- Scoring each task is O(1) work, so scoring all tasks is O(n).
+- Sorting is O(n log n).
+- Total: O(n log n).
+
+### How filtering fits (and why it’s separate)
+
+- Filtering is just selecting tasks that match a field, e.g.:
+  - "only HIGH priority tasks"
+  - "only TODO tasks"
+- In this codebase that happens via list comprehensions in storage:
+  - `get_tasks_by_priority(priority)` and `get_tasks_by_status(status)`
+- The scoring algorithm is a different thing: it ranks tasks by a combined importance score.
+
+### Quick self-test questions (and answers)
+
+1) Q: If a task is DONE but URGENT and overdue, can it still rank high?
+   A: DONE applies -50, but URGENT base is 60 and overdue adds 35. So it could still be positive, but the penalty makes it much less likely to beat active tasks.
+
+2) Q: What happens if due_date is None?
+   A: It skips the due-date section and gets no due-date bonus.
+
+3) Q: Why does `sort_tasks_by_importance` compute (score, task) pairs first?
+   A: To avoid recomputing the score multiple times during sorting comparisons.
+
+### Reflection questions (my answers)
+
+- How did the AI’s explanation change my understanding of the algorithm?
+  - I started thinking of it as "priority + due date", but the explanation helped me see it as a pipeline where each factor adds/subtracts points, and sorting is a separate "decorate-sort-undecorate" step.
+- What aspects were still difficult after the explanation?
+  - The `.days` truncation behavior (time-of-day effects) is subtle, and it’s easy to mis-predict.
+- How would I explain this to another junior developer?
+  - "We turn each task into a single number by adding points for importance/urgency and subtracting points for being done, then we sort by that number."
+- Did I test this understanding (and how)?
+  - I ran the unit tests in `use-cases/code-algorithms/python/TaskManager/tests/` (from that folder: `python -m unittest discover -v tests`) and cross-checked the expectations in `test_task_priority.py`.
+- How might I improve the algorithm based on my understanding?
+  - Pass a single `now` into `calculate_task_score` so all time comparisons are consistent.
+  - Use calendar dates (or `total_seconds`) instead of `.days` truncation if "due today" needs to mean "same calendar day".
+  - Make weights configurable (constants at module level or config) so changing scoring rules doesn’t require code edits.
+
+---
+
+## Algorithm 2: Task text parser (free-form text -> structured Task)
+
+Where in the code:
+
+- `use-cases/code-algorithms/python/TaskManager/task_parser.py`
+
+### Prompt used (Deciphering Prompt 1: Step-by-step algorithm walkthrough)
+
+```text
+I'm trying to understand this algorithm/function in our codebase:
+
+use-cases/code-algorithms/python/TaskManager/task_parser.py
+
+The parser turns strings like:
+  "Buy milk @shopping !2 #tomorrow"
+into a Task with:
+  - title
+  - tags
+  - priority
+  - due_date
+
+Key details I see:
+- priority regex:  \\s!([1-4]|urgent|high|medium|low)\\b  (case-insensitive)
+- tag regex:       \\s@(\\w+)
+- date regex:      \\s#(\\w+)
+- It removes markers from the title using re.sub(), then creates Task(title) and assigns the extracted fields.
+
+I'm confused about:
+1) What happens if there are multiple priorities/dates in one line?
+2) What happens if a marker is unknown, like "#asap"?
+
+Could you:
+1. Break the parser into phases (priority, tags, due date, cleanup, Task creation)
+2. Walk through a concrete example like:
+   "Buy milk @shopping and eggs !high for breakfast #tomorrow"
+3. Highlight tricky regex/edge cases
+4. Ask me 2-3 questions to test my understanding
+```
+
+### AI explanation (my summary)
+
+The parser is a simple "extract then clean" pipeline:
+
+1) Defaults
+
+- title = full text
+- priority defaults to MEDIUM
+- due_date defaults to None
+- tags defaults to []
+
+2) Extract priority
+
+- Find priority markers like "!1" or "!urgent" (case-insensitive).
+- If found, it uses the FIRST match to decide the priority level.
+- It removes all priority markers from the title (re.sub).
+
+3) Extract tags
+
+- Find all "@tag" markers (word characters).
+- It collects them as the tag list.
+- It removes each tag marker from the title.
+
+4) Extract due date
+
+- Find all "#something" markers (word characters).
+- It removes them from the title first.
+- Then it tries to parse each date token in order:
+  - today/now, tomorrow, next_week/nextweek, weekdays, or YYYY-MM-DD
+- The FIRST parseable date wins (it breaks).
+
+5) Cleanup
+
+- It compresses whitespace and trims the title.
+
+6) Build the Task
+
+- Creates `Task(title)` (only title passed to constructor)
+- Assigns `task.priority`, `task.due_date`, `task.tags`
+
+### Walkthrough example
+
+Input:
+
+`"Buy milk @shopping and eggs !high for breakfast #tomorrow"`
+
+After priority extraction:
+
+- priority becomes HIGH
+- title becomes `"Buy milk @shopping and eggs for breakfast #tomorrow"`
+
+After tag extraction:
+
+- tags = ["shopping"]
+- title becomes `"Buy milk and eggs for breakfast #tomorrow"`
+
+After date extraction:
+
+- due_date becomes tomorrow at 00:00 (based on "today" with time zeroed)
+- title becomes `"Buy milk and eggs for breakfast"`
+
+Final Task:
+
+- title: "Buy milk and eggs for breakfast"
+- priority: HIGH
+- tags: ["shopping"]
+- due_date: tomorrow 00:00
+
+### Visual diagram (parsing phases)
+
+```text
+raw text
+  |
+  +--> find/remove !priority  ---> priority enum
+  |
+  +--> find/remove @tags      ---> tags list
+  |
+  +--> find/remove #dates     ---> due_date (first parseable token)
+  |
+  +--> whitespace cleanup
+  |
+  v
+Task(title) with priority/due_date/tags set
+```
+
+### Edge cases / tricky parts
+
+- Markers require a leading whitespace in the regex (`\\s`):
+  - "@shopping" at the very beginning of the string will NOT match.
+  - Same for "!high" or "#tomorrow" at position 0.
+- Unknown markers get removed from the title anyway:
+  - Example: "Call mom #asap"
+  - "#asap" is removed from the title, but it won’t parse into a due_date (so the info is lost).
+- Multiple markers:
+  - Multiple priorities: first match decides the priority, but all priority markers are removed from the title.
+  - Multiple dates: it tries them in order and uses the first one it can parse.
+- Tags allow only word characters (\\w), so "team-alpha" would get split/ignored unless written differently.
+
+### Complexity
+
+- Several regex scans + substitutions; roughly linear in text length for typical inputs (fine for CLI use).
+
+### Quick self-test questions (and answers)
+
+1) Q: If the input has "#today #tomorrow", which date wins?
+   A: The parser loops date tokens in order and breaks on the first parseable one, so "#today" wins.
+
+2) Q: What happens to a token "#asap"?
+   A: It is removed from the title (because removal happens before parsing), but it does not become a due_date.
+
+3) Q: Why does it set "today" to midnight?
+   A: It uses `datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)` to represent due dates as a date-only timestamp.
+
+### Reflection questions (my answers)
+
+- How did the AI’s explanation change my understanding?
+  - I initially saw it as "regex magic"; the breakdown made it clear it’s a predictable 4-phase pipeline (priority/tags/date/cleanup).
+- What was still difficult?
+  - Remembering the subtle regex constraint (markers only match when preceded by whitespace).
+- How would I explain it to another junior developer?
+  - "It scans the text for special markers like !priority, @tag, #date, strips them out of the title, and builds a Task object from what it found."
+- Did I test this understanding?
+  - I ran `python -m unittest discover -v tests` from `use-cases/code-algorithms/python/TaskManager/` and cross-checked key cases in `tests/test_task_parser.py` (embedded-marker + mocked-date tests).
+- How might I improve it?
+  - Allow markers at the start of the string (replace leading `\\s` with something like `(?:^|\\s)`).
+  - Keep unknown #tokens in the title (only remove a #token once it’s successfully parsed).
+  - Support richer tag formats (hyphens) and perhaps quoted titles.
+
+---
+
+## Algorithm 3: Task list merging (two-way sync between task stores)
+
+Where in the code:
+
+- `use-cases/code-algorithms/python/TaskManager/task_list_merge.py`
+
+What it returns (important!):
+
+- `merged_tasks`: the final merged view `{id: task}`
+- `to_create_remote`: tasks that exist only locally
+- `to_update_remote`: tasks that exist remotely but should be updated to the merged version
+- `to_create_local`: tasks that exist only remotely
+- `to_update_local`: tasks that exist locally but should be updated to the merged version
+
+### Prompt used (Deciphering Prompt 3: Untangling complex control flow)
+
+```text
+I'm trying to untangle the logic in this complex merge function:
+
+use-cases/code-algorithms/python/TaskManager/task_list_merge.py
+
+merge_task_lists(local_tasks, remote_tasks) does:
+- union of all ids
+- for each id:
+  - local only -> create in remote
+  - remote only -> create in local
+  - both -> resolve_task_conflict()
+
+resolve_task_conflict(local_task, remote_task) does:
+- start with deepcopy(local)
+- most-recent updated_at wins for title/description/priority/due_date
+- special-case: DONE status wins even if older
+- tags = union(local.tags, remote.tags)
+- updated_at = max(local.updated_at, remote.updated_at)
+- returns (merged_task, should_update_local, should_update_remote)
+
+I'm unsure about:
+1) When BOTH sides get updated vs just one side
+2) Why DONE can override "newer wins"
+3) How tag merging affects the update flags
+
+Could you:
+1. Create a text-based decision tree of the merge logic
+2. Walk through 2 concrete scenarios with timestamps
+3. Identify edge cases (missing fields, None timestamps, tag ordering)
+4. Provide 2-3 input scenarios and ask me to predict outputs (which side updates)
+```
+
+### AI explanation (my summary)
+
+High-level idea:
+
+- This is a two-way sync helper. It merges two dictionaries of tasks keyed by ID.
+- For each task ID, it decides what the merged task should look like.
+- It also outputs an "action plan" of what needs to be created/updated on each side to bring both stores into agreement.
+
+#### Decision tree (merge_task_lists)
+
+```text
+for each task_id in union(local_ids, remote_ids):
+  if local exists and remote missing:
+    merged = local
+    create remote
+
+  else if remote exists and local missing:
+    merged = remote
+    create local
+
+  else:
+    merged = resolve_conflict(local, remote)
+    if merged differs from local -> update local
+    if merged differs from remote -> update remote
+```
+
+#### Decision tree (resolve_task_conflict)
+
+Start state:
+
+- merged_task starts as a deep copy of LOCAL.
+- should_update_local / should_update_remote start False.
+
+Step A: "newer wins" for normal fields (title/description/priority/due_date)
+
+- If remote.updated_at > local.updated_at:
+  - Copy remote’s fields into merged_task
+  - Mark should_update_local = True
+- Else:
+  - Keep local’s fields (already in merged_task)
+  - Mark should_update_remote = True
+
+Step B: status rules
+
+1) DONE wins over not-DONE (even if older)
+
+- If remote is DONE and local is not DONE:
+  - merged.status = DONE
+  - merged.completed_at = remote.completed_at
+  - should_update_local = True
+
+- Else if local is DONE and remote is not DONE:
+  - keep local’s DONE
+  - should_update_remote = True
+
+2) Otherwise, if both are not DONE but status differs:
+
+- Use newer updated_at to choose which status to keep.
+- Mark the older side for update.
+
+Step C: tags are merged (union)
+
+- merged.tags = union(local.tags, remote.tags)
+- If the union differs from either side, that side is marked for update.
+
+Step D: set merged.updated_at to the latest timestamp
+
+- merged.updated_at = max(local.updated_at, remote.updated_at)
+
+### Concrete scenario walkthroughs
+
+Scenario 1: remote is newer (normal conflict)
+
+- local.updated_at = yesterday
+- remote.updated_at = today
+- local.title = "Local Task", remote.title = "Remote Task"
+- tags local=["local"], remote=["remote"]
+
+Result:
+
+- merged takes remote’s normal fields
+- tags become ["local", "remote"]
+- should_update_local = True (local needs remote fields + tags)
+- should_update_remote = True (remote needs merged tags)
+
+This matches the test expectation that both update lists can be non-empty because tags can force updates even when remote is "newer". (See `test_merge_task_lists_both_sources`.)
+
+Scenario 2: remote is DONE but older (special-case)
+
+- local.updated_at = today (newer)
+- remote.updated_at = yesterday (older)
+- local.status = TODO
+- remote.status = DONE, remote.completed_at = yesterday
+
+Result:
+
+- merged keeps local’s normal fields (because local is newer)
+- BUT merged.status becomes DONE (because DONE wins)
+- should_update_local = True (local must become DONE)
+- should_update_remote = True (remote will be updated with merged.updated_at to latest)
+
+### Visual diagram (two-way sync output)
+
+```text
+           local store                    remote store
+        (id -> Task)                    (id -> Task)
+              \\                             /
+               \\                           /
+                \\-- merge + resolve ------/
+                          |
+                          v
+                    merged_tasks
+                          |
+                          +--> create remote (local-only ids)
+                          +--> create local (remote-only ids)
+                          +--> update local  (local behind merged)
+                          +--> update remote (remote behind merged)
+```
+
+### Edge cases / tricky parts
+
+- The merge relies heavily on `updated_at` existing and being comparable. If either side has `updated_at=None`, comparisons will fail.
+- Tag ordering:
+  - `merged_task.tags = list(set(...))` makes order arbitrary.
+  - The code compares sets when deciding whether to update, so order does not cause extra updates, but UI display order could "jump around".
+- Only some fields are merged based on newer-wins:
+  - title/description/priority/due_date are considered.
+  - created_at is not merged.
+
+### Quick self-test scenarios (predict then check against tests)
+
+1) Local newer, statuses differ (IN_PROGRESS vs REVIEW), neither is DONE:
+   - Prediction: local status wins, remote marked for update.
+   - Confirmed by `test_resolve_task_conflict_different_non_completed_status`.
+
+2) Tags differ, everything else same:
+   - Prediction: tags union forces updating BOTH sides.
+   - Confirmed by `test_resolve_task_conflict_tag_merging`.
+
+### Reflection questions (my answers)
+
+- How did the AI’s explanation change my understanding?
+  - I originally thought "newer wins" was the whole rule. The explanation made it clear there are multiple layers: field merge, DONE override, tag union, then timestamp normalization.
+- What was still difficult?
+  - Keeping track of when remote should be updated even if local is "the winner" (tags and timestamps can force updates on both sides).
+- How would I explain it to another junior developer?
+  - "For each task id: if it exists only on one side, copy it to the other. If it exists on both, pick the newest version for most fields, but always keep DONE if either side finished it, merge tags, and then return a checklist of which side needs updates."
+- Did I test this understanding?
+  - I ran `python -m unittest discover -v tests` from `use-cases/code-algorithms/python/TaskManager/` and used `tests/test_task_list_merge.py` to confirm the expected conflict outcomes.
+- How might I improve it?
+  - Make tag ordering deterministic (sort tags).
+  - Merge more fields intentionally (e.g., created_at strategy).
+  - Consider per-field conflict resolution (instead of using one updated_at for all fields).
+  - Consider returning a richer "diff" (which fields changed) instead of only booleans.
+
+---
+
+## Overall insights and learning points (across these algorithms)
+
+- Unit tests are an "executable spec": `use-cases/code-algorithms/python/TaskManager/tests/` made edge cases and intended behavior much clearer than reading the functions alone.
+- Many "complex algorithms" are just small rules stacked: (1) define defaults, (2) apply rules in order, (3) stop/override on special cases, (4) output + side effects.
+- Time handling is usually the trickiest input: anything that uses "now" can surprise you if it truncates/rounds (like using `.days`).
+- Best comprehension loop: write 2-3 scenarios, predict outputs, then verify against tests (or run a tiny script).

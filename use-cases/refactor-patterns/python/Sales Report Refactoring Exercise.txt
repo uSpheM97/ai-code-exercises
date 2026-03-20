@@ -1,0 +1,264 @@
+# Function Decomposition Exercise: Sales Report Refactoring
+
+## 1. Introduction
+
+This document explains the refactoring of a complex Python function (`generate_sales_report`) into smaller, manageable, and reusable components using function decomposition.
+
+---
+
+## 2. Original Problem
+
+The original function handled multiple responsibilities, including:
+
+* Input validation
+* Data filtering
+* Data aggregation
+* Data grouping
+* Report construction
+* Chart generation
+* Output formatting
+
+This violated the **Single Responsibility Principle** and made the function difficult to read, test, and maintain.
+
+---
+
+## 3. Identified Responsibilities
+
+The function was broken down into the following responsibilities:
+
+1. Input validation
+2. Date range filtering
+3. Custom filtering
+4. Metrics calculation
+5. Data grouping
+6. Report building
+7. Output formatting
+
+---
+
+## 4. Decomposition Plan
+
+The function was redesigned into a pipeline of helper functions:
+
+```
+generate_sales_report
+│
+├── validate_inputs
+├── filter_by_date_range
+├── apply_filters
+├── calculate_metrics
+├── group_sales
+├── build_report_base
+├── format_output
+```
+
+---
+
+## 5. Refactored Helper Functions
+
+### 5.1 Input Validation
+
+```python
+def validate_inputs(sales_data, report_type, output_format):
+    if not sales_data or not isinstance(sales_data, list):
+        raise ValueError("Sales data must be a non-empty list")
+
+    if report_type not in ['summary', 'detailed', 'forecast']:
+        raise ValueError("Invalid report type")
+
+    if output_format not in ['pdf', 'excel', 'html', 'json']:
+        raise ValueError("Invalid output format")
+```
+
+### 5.2 Date Filtering
+
+```python
+from datetime import datetime
+
+def filter_by_date_range(sales_data, date_range):
+    if not date_range:
+        return sales_data
+
+    start = datetime.strptime(date_range['start'], '%Y-%m-%d')
+    end = datetime.strptime(date_range['end'], '%Y-%m-%d')
+
+    if start > end:
+        raise ValueError("Start date cannot be after end date")
+
+    return [
+        sale for sale in sales_data
+        if start <= datetime.strptime(sale['date'], '%Y-%m-%d') <= end
+    ]
+```
+
+### 5.3 Apply Filters
+
+```python
+def apply_filters(sales_data, filters):
+    if not filters:
+        return sales_data
+
+    for key, value in filters.items():
+        if isinstance(value, list):
+            sales_data = [s for s in sales_data if s.get(key) in value]
+        else:
+            sales_data = [s for s in sales_data if s.get(key) == value]
+
+    return sales_data
+```
+
+### 5.4 Metrics Calculation
+
+```python
+def calculate_metrics(sales_data):
+    total = sum(s['amount'] for s in sales_data)
+    avg = total / len(sales_data)
+
+    return {
+        'total_sales': total,
+        'average_sale': avg,
+        'max_sale': max(sales_data, key=lambda x: x['amount']),
+        'min_sale': min(sales_data, key=lambda x: x['amount']),
+        'count': len(sales_data)
+    }
+```
+
+### 5.5 Grouping
+
+```python
+def group_sales(sales_data, grouping):
+    if not grouping:
+        return None
+
+    grouped = {}
+
+    for sale in sales_data:
+        key = sale.get(grouping, 'Unknown')
+        grouped.setdefault(key, []).append(sale)
+
+    return grouped
+```
+
+### 5.6 Report Builder
+
+```python
+def build_report_base(report_type, metrics, date_range, filters):
+    return {
+        'report_type': report_type,
+        'date_generated': datetime.now().isoformat(),
+        'date_range': date_range,
+        'filters': filters,
+        'summary': metrics
+    }
+```
+
+### 5.7 Output Formatting
+
+```python
+def format_output(report_data, output_format, include_charts):
+    if output_format == 'json':
+        return report_data
+    elif output_format == 'html':
+        return _generate_html_report(report_data, include_charts)
+    elif output_format == 'excel':
+        return _generate_excel_report(report_data, include_charts)
+    elif output_format == 'pdf':
+        return _generate_pdf_report(report_data, include_charts)
+```
+
+---
+
+## 6. Refactored Main Function
+
+```python
+def generate_sales_report(
+    sales_data,
+    report_type='summary',
+    date_range=None,
+    filters=None,
+    grouping=None,
+    include_charts=False,
+    output_format='pdf'
+):
+    validate_inputs(sales_data, report_type, output_format)
+
+    sales_data = filter_by_date_range(sales_data, date_range)
+    sales_data = apply_filters(sales_data, filters)
+
+    if not sales_data:
+        return {"message": "No data matches", "data": []}
+
+    metrics = calculate_metrics(sales_data)
+    grouped = group_sales(sales_data, grouping)
+
+    report = build_report_base(report_type, metrics, date_range, filters)
+
+    if grouped:
+        report['grouping'] = grouped
+
+    if report_type == 'detailed':
+        report['transactions'] = sales_data
+
+    return format_output(report, output_format, include_charts)
+```
+
+---
+
+## 7. Testing
+
+```python
+def test_report():
+    data = [
+        {"amount": 100, "date": "2024-01-01"},
+        {"amount": 200, "date": "2024-01-02"}
+    ]
+
+    report = generate_sales_report(data, output_format='json')
+
+    assert report['summary']['total_sales'] == 300
+    assert report['summary']['count'] == 2
+```
+
+---
+
+## 8. Benefits of Refactoring
+
+### Improved Readability
+
+* Each function has a single, clear purpose
+* Easier to understand the overall workflow
+
+### Better Maintainability
+
+* Changes can be made in isolation
+* Reduced risk of breaking unrelated logic
+
+### Reusability
+
+* Functions like `apply_filters` and `calculate_metrics` can be reused
+
+### Easier Testing
+
+* Each helper function can be tested independently
+
+---
+
+## 9. Reflection
+
+### How did decomposition improve the code?
+
+It transformed a large, complex function into smaller, understandable pieces, making the code easier to read and maintain.
+
+### What was the most challenging part?
+
+Deciding how to split responsibilities without over-fragmenting the code.
+
+### Most reusable function?
+
+`apply_filters` — it can be applied to many types of datasets beyond sales data.
+
+---
+
+## 10. Conclusion
+
+Function decomposition is a powerful technique that improves code quality, scalability, and maintainability. By breaking large functions into smaller units, developers can write cleaner and more professional code.

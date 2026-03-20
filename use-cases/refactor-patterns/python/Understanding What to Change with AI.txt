@@ -1,0 +1,144 @@
+FUNCTION REFACTORING ANALYSIS REPORT (PYTHON)
+
+---
+
+## ORIGINAL FUNCTION SUMMARY
+
+The `process_orders` function:
+
+* Processes customer orders
+* Validates inventory and customer data
+* Applies pricing, discounts, tax, and shipping
+* Updates inventory
+* Tracks total revenue
+* Collects errors
+
+Problem:
+The function is **too large and does too many things**, making it hard to read, test, and maintain.
+
+---
+
+## IDENTIFIED ISSUES
+
+* Violates **Single Responsibility Principle** (does everything in one function)
+* Repeated access to dictionaries (low readability)
+* Complex conditional logic (hard to follow)
+* Difficult to test individual parts
+* Mixing validation, calculation, and data updates
+
+---
+
+## REFACTORING APPROACH
+
+The function can be broken into smaller, focused functions:
+
+### 1. Validation Functions
+
+* `validate_item(item_id, inventory)`
+* `validate_quantity(item_id, quantity, inventory)`
+* `validate_customer(customer_id, customer_data)`
+
+### 2. Calculation Functions
+
+* `calculate_price(item, quantity)`
+* `apply_discount(price, customer)`
+* `calculate_shipping(price, customer)`
+* `calculate_tax(price)`
+
+### 3. Processing Functions
+
+* `update_inventory(item_id, quantity, inventory)`
+* `create_order_result(...)`
+
+---
+
+## REFACTORED STRUCTURE (SIMPLIFIED)
+
+```python
+def process_orders(orders, inventory, customer_data):
+    results = []
+    errors = []
+    total_revenue = 0
+
+    for order in orders:
+        validation_error = validate_order(order, inventory, customer_data)
+        if validation_error:
+            errors.append(validation_error)
+            continue
+
+        result = process_single_order(order, inventory, customer_data)
+        results.append(result)
+        total_revenue += result["final_price"]
+
+    return {
+        "processed_orders": results,
+        "error_orders": errors,
+        "total_revenue": total_revenue
+    }
+```
+
+---
+
+## KEY IMPROVEMENTS
+
+* Code is **modular and easier to read**
+* Each function has a **single responsibility**
+* Easier to write **unit tests for each component**
+* Reduced duplication and clearer logic
+* Improved maintainability and scalability
+
+---
+
+## COMPARISON WITH AI SUGGESTIONS
+
+AI suggested:
+
+* Breaking the function into smaller parts
+* Separating validation, calculation, and updates
+* Improving readability
+
+Additional insight:
+
+* I recognized the importance of **grouping logic by responsibility**
+* I focused on making the function easier to **test individually**
+
+---
+
+## REFLECTION
+
+### Which prompting strategy was most useful?
+
+The **Function Refactoring prompt** was most useful because it guided me to think about responsibilities and structure instead of just rewriting code.
+
+### What improvements did AI suggest?
+
+* Breaking the function into smaller functions
+* Separating concerns (validation vs calculation)
+* Improving readability
+
+### Any suggestions you disagreed with?
+
+Some suggestions could over-complicate the design with too many small functions. A balance is needed.
+
+### How would you adapt this for your codebase?
+
+* Use similar prompts for large functions
+* Apply refactoring gradually
+* Focus on testability and readability
+
+### Safeguards before using AI in production
+
+* Ensure **tests exist before refactoring**
+* Review all AI suggestions carefully
+* Avoid blindly copying code
+* Validate logic with real scenarios
+
+---
+
+## CONCLUSION
+
+This exercise showed that AI is most useful as a **guide for thinking about code structure**, not just generating solutions. Refactoring improves readability, testability, and maintainability, which are essential for scalable software development.
+
+---
+
+## END OF DOCUMENT

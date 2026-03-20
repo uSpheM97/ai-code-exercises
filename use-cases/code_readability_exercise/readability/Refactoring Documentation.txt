@@ -1,0 +1,72 @@
+# Code Readability Challenge – Refactoring Documentation
+
+## Overview
+
+This exercise focused on improving code readability and maintainability by refactoring poorly structured Python functions. The original code lacked documentation, used unclear variable names, and combined multiple responsibilities into single functions.
+
+---
+
+## Problems Identified
+
+* Missing documentation (no docstrings)
+* Poor variable naming (e.g., `d`, `tot`)
+* Multiple responsibilities in one function
+* Difficult to read and maintain
+* Repeated logic
+
+---
+
+## Refactoring Approach
+
+### 1. Improved Naming
+
+* Renamed variables to meaningful names (e.g., `total`, `discount_value`)
+
+### 2. Function Decomposition
+
+Split large functions into smaller helper functions:
+
+* `calculate_total`
+* `apply_promo_discounts`
+* `apply_user_discount`
+* `is_valid_promo`
+
+### 3. Added Documentation
+
+* Added docstrings to explain:
+
+  * Purpose
+  * Parameters
+  * Return values
+
+### 4. Simplified Logic
+
+* Reduced nested conditions
+* Improved readability with clear structure
+
+---
+
+## Benefits Gained
+
+* Improved readability
+* Easier debugging
+* Better maintainability
+* Reusable helper functions
+* Clear separation of concerns
+
+---
+
+## Testing
+
+Unit tests were created in separate files:
+
+* `test_calculator.py`
+* `test_discount.py`
+
+All tests passed successfully, confirming that functionality was preserved after refactoring.
+
+---
+
+## Conclusion
+
+Refactoring significantly improved the quality of the code. The system is now easier to understand, extend, and maintain.

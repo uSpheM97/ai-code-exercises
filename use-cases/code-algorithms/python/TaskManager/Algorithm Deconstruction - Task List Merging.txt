@@ -1,0 +1,271 @@
+# Algorithm Deconstruction: Task List Merging (Two-Way Sync)
+
+Code explored: `use-cases/code-algorithms/python/TaskManager/task_list_merge.py`  
+Tests: `use-cases/code-algorithms/python/TaskManager/tests/test_task_list_merge.py`  
+Date: 2026-03-16
+
+## Why this algorithm matters
+
+This is the most “real-world” algorithm in the folder: it takes two sources of truth (local + remote task stores), merges them into a single view, and produces an **action plan** to synchronize both sides.
+
+---
+
+## Prompt used (Deciphering Complex Functions and Algorithms — Prompt 3)
+
+```text
+I'm trying to untangle the logic in this complex function with nested conditionals and loops:
+
+use-cases/code-algorithms/python/TaskManager/task_list_merge.py
+
+merge_task_lists(local_tasks, remote_tasks) does:
+- union of all ids
+- for each id:
+  - local only -> create in remote
+  - remote only -> create in local
+  - both -> resolve_task_conflict()
+
+resolve_task_conflict(local_task, remote_task) does:
+- start with deepcopy(local)
+- most-recent updated_at wins for title/description/priority/due_date
+- special-case: DONE status wins even if older
+- tags = union(local.tags, remote.tags)
+- updated_at = max(local.updated_at, remote.updated_at)
+- returns (merged_task, should_update_local, should_update_remote)
+
+I'm unsure about:
+1) When BOTH sides get updated vs just one side
+2) Why DONE can override "newer wins"
+3) How tag merging affects the update flags
+
+Could you:
+1. Create a text-based decision tree of the merge logic
+2. Walk through 2 concrete scenarios with timestamps
+3. Identify edge cases (missing fields, None timestamps, tag ordering)
+4. Provide 2-3 input scenarios and ask me to predict outputs (which side updates)
+```
+
+---
+
+## What the algorithm actually does (in plain terms)
+
+### Inputs
+
+- `local_tasks`: `{task_id: Task}`
+- `remote_tasks`: `{task_id: Task}`
+
+### Outputs
+
+It returns a 5-tuple:
+
+1. `merged_tasks`: merged dictionary `{task_id: Task}`
+2. `to_create_remote`: tasks that exist only locally (so remote should create them)
+3. `to_update_remote`: tasks that exist remotely but should be updated to the merged version
+4. `to_create_local`: tasks that exist only remotely (so local should create them)
+5. `to_update_local`: tasks that exist locally but should be updated to the merged version
+
+This “action plan” idea is key: it’s not just merging data; it’s producing synchronization steps.
+
+---
+
+## High-level control flow (merge_task_lists)
+
+```text
+all_task_ids = local_ids ∪ remote_ids
+
+for each task_id:
+  local = local_tasks.get(task_id)
+  remote = remote_tasks.get(task_id)
+
+  if local exists and remote missing:
+    merged[task_id] = local
+    to_create_remote[task_id] = local
+
+  elif remote exists and local missing:
+    merged[task_id] = remote
+    to_create_local[task_id] = remote
+
+  else (both exist):
+    merged_task, update_local?, update_remote? = resolve_task_conflict(local, remote)
+    merged[task_id] = merged_task
+    if update_local?:  to_update_local[task_id] = merged_task
+    if update_remote?: to_update_remote[task_id] = merged_task
+```
+
+---
+
+## Conflict resolution rules (resolve_task_conflict)
+
+### Step 0: start with local as a base
+
+- `merged_task = deepcopy(local_task)`
+- `should_update_local = False`
+- `should_update_remote = False`
+
+### Step 1: “newer wins” for most fields
+
+Fields covered here: `title`, `description`, `priority`, `due_date`
+
+- If `remote.updated_at > local.updated_at`:
+  - copy those fields from remote → merged
+  - mark local for update
+- Else:
+  - keep local fields (already in merged)
+  - mark remote for update
+
+### Step 2: status rules (special cases)
+
+1) **DONE beats not-DONE** (even if older)
+
+- If remote is DONE and local is not:
+  - merged becomes DONE
+  - merged.completed_at = remote.completed_at
+  - local must be updated
+- If local is DONE and remote is not:
+  - keep local DONE
+  - remote must be updated
+
+2) If both not DONE but statuses differ:
+
+- Use `updated_at` to decide which status wins.
+- The older side gets marked for update.
+
+### Step 3: tags are merged as a union
+
+- `merged.tags = union(local.tags, remote.tags)`
+- If merged tags differ from local tags → update local
+- If merged tags differ from remote tags → update remote
+
+### Step 4: normalize timestamps
+
+Final write:
+
+- `merged.updated_at = max(local.updated_at, remote.updated_at)`
+
+This matters because even if remote “wins”, the merged record reflects the latest overall update time.
+
+---
+
+## Why “both sides update” happens
+
+Even when one side is “newer”, **tag merging** can still force updating the newer side.
+
+Example: remote has newer `title/priority`, but local has an extra tag. The merged tags must include both, so remote needs an update to receive local’s tag.
+
+---
+
+## Concrete walkthroughs (with timestamps)
+
+Assume `now = 2026-03-16 12:00`.
+
+### Scenario A: Remote is newer + tags differ
+
+- local.updated_at = 2026-03-15 12:00
+- remote.updated_at = 2026-03-16 12:00
+- local.title = "Local Task"
+- remote.title = "Remote Task"
+- local.tags = ["local"]
+- remote.tags = ["remote"]
+
+Result:
+
+- “newer wins” → merged takes remote’s title/fields → local must update.
+- tag union → merged.tags becomes ["local", "remote"] → remote must update too.
+
+So: `should_update_local = True`, `should_update_remote = True`.
+
+### Scenario B: Remote is DONE but older
+
+- local.updated_at = 2026-03-16 12:00 (newer)
+- remote.updated_at = 2026-03-15 12:00 (older)
+- local.status = TODO
+- remote.status = DONE, remote.completed_at = 2026-03-15 10:00
+
+Result:
+
+- “newer wins” keeps local fields → remote would normally be updated.
+- DONE override kicks in → merged.status becomes DONE → local must update.
+- merged.updated_at becomes 2026-03-16 12:00 → remote likely updates too (to match merged record).
+
+So again: both sides can be updated.
+
+---
+
+## Visual model (sync action plan)
+
+```text
+     local store (id -> Task)      remote store (id -> Task)
+                 \                  /
+                  \                /
+                   \-- merge ------/
+                         |
+                         v
+                   merged view (id -> Task)
+                         |
+       +-----------------+-----------------+
+       |                 |                 |
+ create_remote      create_local      update_both_sides
+ (local-only)       (remote-only)     (conflicts / tag unions / DONE override)
+```
+
+---
+
+## Edge cases and “still tricky” parts
+
+- `updated_at` must be comparable. If either side has `updated_at=None` (or inconsistent types), comparisons will crash.
+- Tag ordering is non-deterministic (`list(set(...))`). Sets don’t preserve order, so UI output may “shuffle” tag order across merges.
+- The algorithm assumes a single `updated_at` represents “freshness” for all fields. In real systems, fields may change independently.
+
+---
+
+## Testing my understanding (verification)
+
+I validated the rules by running the unit tests from `use-cases/code-algorithms/python/TaskManager/`:
+
+```bash
+python -m unittest discover -v tests
+```
+
+And I cross-checked expected outcomes in `tests/test_task_list_merge.py`, especially:
+
+- “remote newer” → local updated
+- DONE override behavior
+- tag union causing both sides to update
+
+---
+
+## Insights and learning points
+
+- The algorithm is best understood as two layers:
+  1) “existence merge” (local-only / remote-only / both)
+  2) “conflict resolution” (field freshness + DONE override + tag union)
+- The output is an **action plan**, not just a merged dictionary.
+- The “both sides update” case is normal because tag union can change the “winner” side too.
+- Unit tests are the fastest way to lock in your mental model for tricky branching logic.
+
+---
+
+## Reflection questions (answers)
+
+1) How did the AI’s explanation change your understanding of the algorithm?
+
+- It shifted my model from “newer wins” to “newer wins for some fields + DONE override + tag union + timestamp normalization”.
+
+2) What aspects were still difficult to understand after AI explanation?
+
+- Keeping track of why the “newer” side might still need an update (because tags are merged after field selection).
+
+3) How would you explain this algorithm to another junior developer?
+
+- “For each task id: if it only exists on one side, copy it to the other. If it exists on both, choose the latest values for most fields, always keep DONE if either side finished it, merge tags, then return the merged tasks plus a checklist of what each side must create/update to sync.”
+
+4) Did you test this understanding?
+
+- Yes: I predicted outcomes for a few scenarios and verified them using the unit tests in `tests/test_task_list_merge.py`.
+
+5) How might you improve the algorithm based on your understanding?
+
+- Sort tags deterministically (e.g., `sorted(set(...))`) for stable output.
+- Decide a strategy for missing/invalid timestamps (fallbacks instead of crashing).
+- Consider per-field conflict resolution or change tracking instead of relying on one `updated_at` timestamp for everything.
+- Return a richer diff (what fields changed) rather than only booleans, to help callers apply updates more safely.
+

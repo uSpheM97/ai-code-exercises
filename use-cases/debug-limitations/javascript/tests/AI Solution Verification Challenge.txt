@@ -1,0 +1,86 @@
+AI Solution Verification Challenge – Buggy Merge Sort
+1. Problem Overview
+
+The provided JavaScript code implements the Merge Sort algorithm, which sorts an array by recursively splitting it into smaller arrays and then merging them in sorted order. However, the implementation contains a subtle bug in the merge() function.
+
+The bug causes incorrect behavior and can lead to an infinite loop, especially when sorting large arrays.
+
+2. Identifying the Bug
+
+The issue occurs in this section of the code:
+
+while (i < left.length) {
+    result.push(left[i]);
+    j++; // Bug: incrementing j instead of i
+}
+
+The loop condition depends on the variable i, but the code incorrectly increments j instead of i.
+
+Because i never increases, the loop condition remains true, which can cause the loop to run indefinitely.
+
+3. Verification Strategies
+Collaborative Solution Verification
+
+The AI-generated explanation was compared with standard Merge Sort implementations and algorithm documentation. These sources confirm that the index i must be incremented when processing remaining elements in the left array.
+
+Learning Through Alternative Approaches
+
+Alternative merge sort examples were reviewed. In those implementations, the remaining elements are handled like this:
+
+while (i < left.length) {
+    result.push(left[i]);
+    i++;
+}
+
+This confirmed that the correct variable to increment is i.
+
+Developing a Critical Eye
+
+The code was carefully analyzed by reviewing loop conditions and variable updates. Running the test suite helped confirm that the issue was caused by incrementing the wrong variable.
+
+4. Final Verified Solution
+
+Corrected merge() function:
+
+function merge(left, right) {
+    let result = [];
+    let i = 0;
+    let j = 0;
+
+    while (i < left.length && j < right.length) {
+        if (left[i] < right[j]) {
+            result.push(left[i]);
+            i++;
+        } else {
+            result.push(right[j]);
+            j++;
+        }
+    }
+
+    while (i < left.length) {
+        result.push(left[i]);
+        i++; // fixed
+    }
+
+    while (j < right.length) {
+        result.push(right[j]);
+        j++;
+    }
+
+    return result;
+}
+
+After fixing the bug, all tests pass successfully and the algorithm sorts arrays correctly.
+
+5. Reflection
+How did your confidence in the solution change after verification?
+
+My confidence increased after comparing the AI solution with other merge sort implementations and testing the corrected code.
+
+What aspects of the AI solution required the most scrutiny?
+
+The loop logic inside the merge() function required the most attention because incorrect index updates can cause infinite loops.
+
+Which verification technique was most valuable?
+
+Developing a critical eye was the most valuable because carefully reviewing the code logic helped identify the incorrect variable increment.
